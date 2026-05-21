@@ -117,5 +117,5 @@ Syllabot includes a robust E2E testing script using **Puppeteer** to validate th
 
 ## 🧑‍💻 Author
 
-Created with ❤️ by **Dheer**
+Created with ❤️ by **Dheeraj**
 - GitHub: [@dheeraj0677](https://github.com/dheeraj0677)
