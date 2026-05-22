@@ -2,7 +2,7 @@ import { NavLink, useLocation } from 'react-router-dom';
 import { 
   LayoutDashboard, Calendar, BookOpen, CheckCircle2, 
   Moon, ClipboardList, MessageCircle, Timer, StickyNote, 
-  Settings, PanelLeftClose, PanelLeftOpen, Flame, LogOut
+  Settings, PanelLeftClose, PanelLeftOpen, Flame, LogOut, Trophy
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 
@@ -16,6 +16,7 @@ const navItems = [
   { path: '/tutor', icon: MessageCircle, label: 'AI Tutor' },
   { path: '/exams', icon: Timer, label: 'Exams' },
   { path: '/notes', icon: StickyNote, label: 'Notes' },
+  { path: '/achievements', icon: Trophy, label: 'Achievements' },
 ];
 
 export default function Sidebar() {

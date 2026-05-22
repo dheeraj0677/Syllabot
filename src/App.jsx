@@ -13,6 +13,7 @@ import ExamCountdown from './pages/ExamCountdown';
 import Notes from './pages/Notes';
 import SettingsPage from './pages/Settings';
 import Auth from './pages/Auth';
+import Achievements from './pages/Achievements';
 import './index.css';
 
 function FloatingOrbs() {
@@ -45,6 +46,7 @@ function AnimatedRoutes() {
           <Route path="/tutor" element={currentUser ? <AiTutor /> : <Navigate to="/auth" replace />} />
           <Route path="/exams" element={currentUser ? <ExamCountdown /> : <Navigate to="/auth" replace />} />
           <Route path="/notes" element={currentUser ? <Notes /> : <Navigate to="/auth" replace />} />
+          <Route path="/achievements" element={currentUser ? <Achievements /> : <Navigate to="/auth" replace />} />
           <Route path="/settings" element={currentUser ? <SettingsPage /> : <Navigate to="/auth" replace />} />
         </Routes>
       </AnimatePresence>

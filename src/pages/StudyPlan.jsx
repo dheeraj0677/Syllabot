@@ -28,25 +28,81 @@ export default function StudyPlan() {
   const [error, setError] = useState('');
   const [showHistory, setShowHistory] = useState(false);
 
-  // Timer
+  // Pomodoro Timer state
+  const [pomodoroMode, setPomodoroMode] = useState('focus');
   const [timerRunning, setTimerRunning] = useState(false);
-  const [timerSeconds, setTimerSeconds] = useState(0);
+  const MODE_DURATIONS = {
+    focus: 25 * 60,
+    short: 5 * 60,
+    long: 15 * 60
+  };
+  const [timerSeconds, setTimerSeconds] = useState(MODE_DURATIONS.focus);
   const intervalRef = useRef(null);
+
+  useEffect(() => {
+    setTimerSeconds(MODE_DURATIONS[pomodoroMode]);
+    setTimerRunning(false);
+  }, [pomodoroMode]);
+
+  const playChime = () => {
+    try {
+      const AudioContext = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContext) return;
+      const ctx = new AudioContext();
+      const now = ctx.currentTime;
+      
+      // Ping 1
+      const osc1 = ctx.createOscillator();
+      const gain1 = ctx.createGain();
+      osc1.type = 'sine';
+      osc1.frequency.setValueAtTime(880, now);
+      gain1.gain.setValueAtTime(0.3, now);
+      gain1.gain.exponentialRampToValueAtTime(0.001, now + 0.5);
+      osc1.connect(gain1);
+      gain1.connect(ctx.destination);
+      osc1.start(now);
+      osc1.stop(now + 0.6);
+
+      // Ping 2
+      const osc2 = ctx.createOscillator();
+      const gain2 = ctx.createGain();
+      osc2.type = 'sine';
+      osc2.frequency.setValueAtTime(1046.50, now + 0.2);
+      gain2.gain.setValueAtTime(0.3, now + 0.2);
+      gain2.gain.exponentialRampToValueAtTime(0.001, now + 0.7);
+      osc2.connect(gain2);
+      gain2.connect(ctx.destination);
+      osc2.start(now + 0.2);
+      osc2.stop(now + 0.8);
+    } catch (err) {
+      console.error("Audio Context failed to play chime:", err);
+    }
+  };
 
   useEffect(() => {
     if (timerRunning) {
       intervalRef.current = setInterval(() => {
-        setTimerSeconds(s => s + 1);
+        setTimerSeconds(s => {
+          if (s <= 1) {
+            clearInterval(intervalRef.current);
+            setTimerRunning(false);
+            playChime();
+            if (pomodoroMode === 'focus') {
+              recordStudy(25);
+            }
+            return 0;
+          }
+          return s - 1;
+        });
       }, 1000);
     }
     return () => clearInterval(intervalRef.current);
-  }, [timerRunning]);
+  }, [timerRunning, pomodoroMode]);
 
-  const formatTime = (secs) => {
-    const h = Math.floor(secs / 3600);
-    const m = Math.floor((secs % 3600) / 60);
+  const formatCountdown = (secs) => {
+    const m = Math.floor(secs / 60);
     const s = secs % 60;
-    return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
   };
 
   const handleGenerate = async () => {
@@ -73,20 +129,26 @@ export default function StudyPlan() {
 
   const startTimer = () => {
     setTimerRunning(true);
-    recordStudy(0); // Will accumulate
   };
 
   const pauseTimer = () => {
     setTimerRunning(false);
-    const minutes = Math.floor(timerSeconds / 60);
-    if (minutes > 0) recordStudy(minutes);
   };
 
   const resetTimer = () => {
     setTimerRunning(false);
-    const minutes = Math.floor(timerSeconds / 60);
-    if (minutes > 0) recordStudy(minutes);
-    setTimerSeconds(0);
+    setTimerSeconds(MODE_DURATIONS[pomodoroMode]);
+  };
+
+  const handleSkip = () => {
+    setTimerRunning(false);
+    if (pomodoroMode === 'focus') {
+      setPomodoroMode('short');
+    } else if (pomodoroMode === 'short') {
+      setPomodoroMode('long');
+    } else {
+      setPomodoroMode('focus');
+    }
   };
 
   const isNightMode = new Date().getHours() >= 18 || new Date().getHours() < 6;
@@ -178,28 +240,98 @@ export default function StudyPlan() {
 
         {/* Right: Timer + History */}
         <div>
-          {/* Study Timer */}
+          {/* Pomodoro Focus Timer */}
           <div className="glass-card" style={{ textAlign: 'center', marginBottom: 'var(--space-lg)', background: 'linear-gradient(135deg, rgba(34,211,238,0.06), rgba(167,139,250,0.06))' }}>
-            <h3 style={{ fontFamily: 'var(--font-heading)', marginBottom: 'var(--space-lg)' }}>Study Timer</h3>
-            <div style={{
-              width: 160, height: 160, margin: '0 auto var(--space-lg)',
-              borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center',
-              background: 'rgba(0,0,0,0.3)',
-              border: `3px solid ${timerRunning ? 'var(--accent-cyan)' : 'var(--glass-border)'}`,
-              boxShadow: timerRunning ? 'var(--shadow-glow-cyan)' : 'none',
-              transition: 'all 0.3s',
-            }}>
-              <span style={{ fontFamily: 'var(--font-heading)', fontSize: '2rem', letterSpacing: '2px', background: 'var(--gradient-cyan-violet)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
-                {formatTime(timerSeconds)}
-              </span>
+            <h3 style={{ fontFamily: 'var(--font-heading)', marginBottom: 'var(--space-md)' }}>Focus Timer</h3>
+            
+            {/* Mode selector tabs */}
+            <div className="flex-row gap-xs" style={{ justifyContent: 'center', marginBottom: 'var(--space-md)' }}>
+              {[
+                { id: 'focus', label: 'Focus' },
+                { id: 'short', label: 'Short Break' },
+                { id: 'long', label: 'Long Break' }
+              ].map(mode => (
+                <button
+                  key={mode.id}
+                  className={`btn btn-sm ${pomodoroMode === mode.id ? 'btn-primary' : 'btn-ghost'}`}
+                  style={{
+                    fontSize: '0.75rem',
+                    padding: '6px 12px',
+                    borderRadius: 'var(--radius-pill)',
+                    background: pomodoroMode === mode.id ? 'var(--gradient-cyan-violet)' : 'transparent',
+                    color: pomodoroMode === mode.id ? '#ffffff' : 'var(--text-secondary)'
+                  }}
+                  onClick={() => setPomodoroMode(mode.id)}
+                >
+                  {mode.label}
+                </button>
+              ))}
             </div>
-            <div className="flex-row" style={{ justifyContent: 'center' }}>
+
+            {/* Circular Ring Timer */}
+            <div className="pomodoro-ring-wrapper">
+              <svg width="180" height="180" viewBox="0 0 180 180">
+                <defs>
+                  <linearGradient id="focus-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stopColor="#22d3ee" />
+                    <stop offset="100%" stopColor="#a78bfa" />
+                  </linearGradient>
+                  <linearGradient id="short-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stopColor="#34d399" />
+                    <stop offset="100%" stopColor="#22d3ee" />
+                  </linearGradient>
+                  <linearGradient id="long-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stopColor="#a78bfa" />
+                    <stop offset="100%" stopColor="#f472b6" />
+                  </linearGradient>
+                </defs>
+                <circle
+                  className="pomodoro-circle-bg"
+                  cx="90"
+                  cy="90"
+                  r="75"
+                  strokeWidth="5"
+                />
+                <motion.circle
+                  className={`pomodoro-circle-progress ${timerRunning ? 'pomodoro-pulse' : ''}`}
+                  cx="90"
+                  cy="90"
+                  r="75"
+                  strokeWidth="5"
+                  strokeDasharray="471.24"
+                  strokeDashoffset={471.24 - (timerSeconds / MODE_DURATIONS[pomodoroMode]) * 471.24}
+                  stroke={`url(#${pomodoroMode}-grad)`}
+                  animate={{ strokeDashoffset: 471.24 - (timerSeconds / MODE_DURATIONS[pomodoroMode]) * 471.24 }}
+                  transition={{ duration: 0.35, ease: 'linear' }}
+                />
+              </svg>
+              <div className="pomodoro-timer-text">
+                <span className="pomodoro-time">
+                  {formatCountdown(timerSeconds)}
+                </span>
+                <span className="pomodoro-mode-label">
+                  {pomodoroMode === 'focus' ? 'Focus Session' : pomodoroMode === 'short' ? 'Short Break' : 'Long Break'}
+                </span>
+              </div>
+            </div>
+
+            {/* Controls */}
+            <div className="flex-row" style={{ justifyContent: 'center', gap: 'var(--space-sm)' }}>
               {!timerRunning ? (
-                <button className="btn btn-primary" onClick={startTimer}><Play size={18} /> Start</button>
+                <button className="btn btn-primary btn-sm" onClick={startTimer}>
+                  <Play size={14} /> Start
+                </button>
               ) : (
-                <button className="btn btn-secondary" onClick={pauseTimer}><Pause size={18} /> Pause</button>
+                <button className="btn btn-secondary btn-sm" onClick={pauseTimer}>
+                  <Pause size={14} /> Pause
+                </button>
               )}
-              <button className="btn btn-ghost" onClick={resetTimer}><RotateCcw size={18} /> Reset</button>
+              <button className="btn btn-ghost btn-sm" onClick={resetTimer} style={{ color: 'var(--text-secondary)' }}>
+                <RotateCcw size={14} /> Reset
+              </button>
+              <button className="btn btn-ghost btn-sm" onClick={handleSkip} title="Skip to next session" style={{ color: 'var(--text-tertiary)' }}>
+                Skip
+              </button>
             </div>
           </div>
 
