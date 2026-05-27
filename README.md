@@ -37,7 +37,6 @@ Built with a stunning, modern dark-mode design system featuring glassmorphism, t
 *   **📂 Assignment Tracker**: Log homework items, track progress states, and utilize helper cards for brainstorming, outlining, or debugging.
 *   **💬 AI Tutor**: A context-aware chatbot initialized with your actual syllabus contents, enabling deep questions on any module.
 *   **⚡ AI Notes Generator**: Instant generation of clear markdown reference notes and summary lists directly from any syllabus topic.
-*   **⚙️ Settings Panel**: Reset local database states, toggle mock schedules, manage profile configurations, and configure custom Gemini API keys.
 
 ---
 
