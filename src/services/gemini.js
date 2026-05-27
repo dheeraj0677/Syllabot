@@ -177,3 +177,22 @@ If no timetable slots are found, return an empty array for "timetable". Ensure t
   const jsonText = response.replace(/```json\n?/, '').replace(/```\n?/, '').trim();
   return JSON.parse(jsonText);
 }
+
+export async function generateSubjectRecommendations(subjectName, courseCode, topicsList) {
+  const topicsStr = topicsList && topicsList.length > 0
+    ? topicsList.map(t => t.name).join(', ')
+    : 'General topics for this subject';
+
+  const prompt = `Generate study resource recommendations for the subject "${subjectName}"${courseCode ? ` (Course Code: ${courseCode})` : ''}.
+The topics covered in this syllabus are: ${topicsStr}.
+
+Please provide:
+1. **Recommended Textbooks** (Title, Author, brief reason why it is good)
+2. **Online Courses & Documentation** (Platform/Website name, description)
+3. **YouTube Playlists/Channels** (Name/topic description, search queries to find them)
+
+Format the output as clean markdown, utilizing bullet points and bold titles. Keep it highly relevant to the topics listed.`;
+
+  return generateResponse(prompt);
+}
+
