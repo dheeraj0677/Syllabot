@@ -1,10 +1,23 @@
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { Plus, X, ChevronDown, ChevronRight, BookOpen, Trash2, Check, Sparkles, Loader2, Upload, FileText } from 'lucide-react';
+import { Plus, X, ChevronDown, ChevronRight, BookOpen, Trash2, Check, Sparkles, Loader2, Upload } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import db, { SUBJECT_COLORS } from '../db';
-import { isGeminiReady, generateResponse, parseSyllabusAndTimetableDoc } from '../services/gemini';
+import { isGeminiReady, generateResponse, parseSyllabusAndTimetableDoc, generateSubjectRecommendations } from '../services/gemini';
+
+function renderMarkdown(text) {
+  if (!text) return '';
+  return text
+    .replace(/## (.*)/g, '<h4 style="margin: 16px 0 8px; font-family: var(--font-heading); color: var(--text-primary);">$1</h4>')
+    .replace(/### (.*)/g, '<h5 style="margin: 12px 0 6px; color: var(--accent-cyan); font-size: 0.95rem;">$1</h5>')
+    .replace(/\*\*(.*?)\*\*/g, '<strong style="color: var(--text-primary);">$1</strong>')
+    .replace(/`([^`]+)`/g, '<code style="background:rgba(34,211,238,0.1);padding:2px 6px;border-radius:4px;font-size:0.85em;color:var(--accent-cyan);">$1</code>')
+    .replace(/^- (.*)$/gm, '<li style="margin: 3px 0; list-style-type: disc; margin-left: 20px;">$1</li>')
+    .replace(/^\* (.*)$/gm, '<li style="margin: 3px 0; list-style-type: disc; margin-left: 20px;">$1</li>')
+    .replace(/^\d+\. (.*)$/gm, '<li style="margin: 3px 0; list-style-type: decimal; margin-left: 20px;">$1</li>')
+    .replace(/\n/g, '<br/>');
+}
 
 export default function Syllabus() {
   const { subjects, getSubjectProgress } = useApp();
@@ -20,6 +33,22 @@ export default function Syllabus() {
   const [parsedMessage, setParsedMessage] = useState(null);
   const [pastedText, setPastedText] = useState({}); // subjectId -> text string
   const [activeTab, setActiveTab] = useState({}); // subjectId -> 'upload' | 'paste'
+  const [fetchingRecs, setFetchingRecs] = useState(null);
+
+  const handleFetchRecommendations = async (subject) => {
+    if (!isGeminiReady()) return;
+    setFetchingRecs(subject.id);
+    try {
+      const subjTopics = topics.filter(t => t.subjectId === subject.id);
+      const result = await generateSubjectRecommendations(subject.name, subject.courseCode, subjTopics);
+      await db.subjects.update(subject.id, { recommendations: result });
+    } catch (err) {
+      console.error('Failed to fetch recommendations:', err);
+      alert('Error fetching recommendations: ' + err.message);
+    } finally {
+      setFetchingRecs(null);
+    }
+  };
 
   // Read PDF text client-side via CDN-loaded PDF.js library
   const extractPdfText = async (file) => {
@@ -194,7 +223,7 @@ export default function Syllabus() {
       const lines = response.split('\n').filter(l => l.trim());
       const existingCount = topics.filter(t => t.subjectId === subject.id).length;
       for (let i = 0; i < lines.length; i++) {
-        const name = lines[i].replace(/^\d+[\.\)]\s*/, '').trim();
+        const name = lines[i].replace(/^\d+[.)]\s*/, '').trim();
         if (name && name.length > 1) {
           await db.topics.add({ subjectId: subject.id, name, completed: false, order: existingCount + i });
         }
@@ -447,6 +476,47 @@ export default function Syllabus() {
                             style={{ flex: 1 }}
                           />
                           <button className="btn btn-primary btn-sm" onClick={(e) => { e.stopPropagation(); handleAddTopic(subj.id); }}><Plus size={16} /></button>
+                        </div>
+
+                        {/* AI Recommendations Panel */}
+                        <div className="glass-card mb-md no-hover" style={{
+                          padding: '16px',
+                          background: 'rgba(255, 255, 255, 0.01)',
+                          border: '1px solid var(--glass-border)',
+                          borderRadius: 'var(--radius-lg)'
+                        }} onClick={e => e.stopPropagation()}>
+                          <div className="flex-between mb-sm">
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                              <Sparkles size={14} style={{ color: 'var(--accent-cyan)' }} />
+                              <span style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-primary)' }}>AI Study Recommendations</span>
+                            </div>
+                            {isGeminiReady() && (
+                              <button
+                                className="btn btn-ghost btn-sm"
+                                style={{ padding: '4px 8px', fontSize: '0.75rem', color: 'var(--accent-cyan)', display: 'flex', alignItems: 'center', gap: '4px', background: 'transparent', border: 'none', cursor: 'pointer' }}
+                                onClick={() => handleFetchRecommendations(subj)}
+                                disabled={fetchingRecs === subj.id}
+                              >
+                                {fetchingRecs === subj.id ? <Loader2 size={12} className="spinner" /> : (subj.recommendations ? 'Regenerate' : 'Get Recommendations')}
+                              </button>
+                            )}
+                          </div>
+
+                          {subj.recommendations ? (
+                            <div
+                              style={{ fontSize: '0.82rem', lineHeight: 1.6, color: 'var(--text-secondary)', maxHeight: '300px', overflowY: 'auto' }}
+                              dangerouslySetInnerHTML={{ __html: renderMarkdown(subj.recommendations) }}
+                            />
+                          ) : fetchingRecs === subj.id ? (
+                            <div className="flex-row gap-sm" style={{ padding: '12px 0', justifyContent: 'center', fontSize: '0.8rem', color: 'var(--accent-cyan)' }}>
+                              <Loader2 size={14} className="spinner" />
+                              <span>AI is searching for textbooks, courses, and playlists...</span>
+                            </div>
+                          ) : (
+                            <div style={{ fontSize: '0.8rem', color: 'var(--text-tertiary)', textAlign: 'center', padding: '12px 0' }}>
+                              Click 'Get Recommendations' to find matching textbooks, online courses, and YouTube playlists.
+                            </div>
+                          )}
                         </div>
 
                         {/* Action Buttons */}
